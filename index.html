@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cassino do RPG de Naruto (Anne)</title>
+<style>
+  :root{
+    --panel: rgba(0,0,0,0.65);
+    --accent: #f39c12;
+    --accent-dark: #e67e22;
+  }
+  html,body{height:100%;margin:0;font-family:Arial,Helvetica,sans-serif;background:#111;color:#fff;}
+  body{
+    background-image: url('https://wallpapers.com/images/hd/konoha-gohhkht81csdoykh.jpg');
+    background-size: cover;
+    background-position:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px;
+    box-sizing:border-box;
+  }
+  header{
+    width:100%; max-width:980px; background:var(--panel); border-radius:12px; padding:14px; box-sizing:border-box;
+    display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:12px;
+  }
+  header .left{display:flex; gap:10px; align-items:center;}
+  header h1{margin:0; font-size:20px; color:var(--accent);}
+  input[type="text"], input[type="number"], select{
+    padding:8px; border-radius:8px; border:none; outline:none; font-size:14px;
+  }
+  button{
+    background:var(--accent); color:#111; border:none; border-radius:8px; padding:8px 12px; cursor:pointer; font-weight:700;
+  }
+  button:hover{background:var(--accent-dark);}
+  main{ width:100%; max-width:980px; display:grid; grid-template-columns: 1fr 1fr; gap:12px; box-sizing:border-box; }
+  section{ background:var(--panel); padding:12px; border-radius:10px; min-height:120px; box-sizing:border-box; }
+  h2{ margin:6px 0 8px 0; font-size:16px; color:var(--accent); }
+  .small{ font-size:13px; color:#ddd; margin:6px 0; }
+  .reel{ display:inline-block; width:56px; height:56px; line-height:56px; background:#fff; color:#000; margin:4px; border-radius:8px; font-weight:700; }
+  #slots-reels{ margin:6px 0; }
+  .result{ margin-top:8px; font-weight:700; color:#fff; }
+  /* histórico full-width footer */
+  footer{ width:100%; max-width:980px; margin-top:12px; background:var(--panel); border-radius:10px; padding:12px; box-sizing:border-box;}
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th,td{ padding:6px; border:1px solid rgba(255,255,255,0.12); text-align:center; }
+  thead th{ background:rgba(0,0,0,0.55); color:var(--accent); }
+  @media(max-width:880px){
+    main{ grid-template-columns: 1fr; }
+    header{ flex-direction:column; align-items:flex-start; gap:8px; }
+  }
+</style>
+
+<!-- Firebase (compat) - simples para colocar direto no browser -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+<body>
+<header>
+  <div class="left">
+    <h1>Cassino do RPG de Naruto (Anne)</h1>
+    <div class="small">— RPG • Apenas para diversão • Histórico público em tempo real</div>
+  </div>
+
+  <div style="display:flex; gap:8px; align-items:center;">
+    <input id="playerName" type="text" placeholder="Seu nome ninja" />
+    <button id="btnSetPlayer">Entrar</button>
+    <div id="ryosDisplay" class="small">Ryos: 1000</div>
+  </div>
+</header>
+
+<main>
+  <!-- SLOTS -->
+  <section>
+    <h2>Slots de Jutsus</h2>
+    <div class="small">Gire os reels — combinações pagam</div>
+    <input id="bet-slots" type="number" placeholder="Aposta (ryos)" min="1" />
+    <div id="slots-reels"></div>
+    <div id="slots-result" class="result"></div>
+    <div style="margin-top:8px;">
+      <button id="btnSlots">Girar Slots</button>
+    </div>
+  </section>
+
+  <!-- POKER -->
+  <section>
+    <h2>Poker Ninja (simples)</h2>
+    <div class="small">Chance simplificada — vitórias pagam 2x</div>
+    <input id="bet-poker" type="number" placeholder="Aposta (ryos)" min="1" />
+    <div id="poker-hand" class="small"></div>
+    <div id="poker-result" class="result"></div>
+    <div style="margin-top:8px;">
+      <button id="btnPoker">Jogar Poker</button>
+    </div>
+  </section>
+
+  <!-- ROLETA (numero) -->
+  <section>
+    <h2>Roleta das Vilas (1–6)</h2>
+    <div class="small">Escolha um número (1–6). Acertou = 5×</div>
+    <input id="bet-roleta" type="number" placeholder="Aposta (ryos)" min="1" />
+    <input id="roleta-number" type="number" placeholder="Escolha 1-6" min="1" max="6" />
+    <div id="roleta-result" class="result"></div>
+    <div style="margin-top:8px;"><button id="btnRoleta">Girar Roleta</button></div>
+  </section>
+
+  <!-- VERMELHO / PRETO -->
+  <section>
+    <h2>Vermelho / Preto</h2>
+    <div class="small">Aposta na cor</div>
+    <input id="bet-redblack" type="number" placeholder="Aposta (ryos)" min="1" />
+    <select id="choice-redblack">
+      <option value="">Escolha cor</option>
+      <option value="vermelho">Vermelho</option>
+      <option value="preto">Preto</option>
+    </select>
+    <div id="redblack-result" class="result"></div>
+    <div style="margin-top:8px;"><button id="btnRedBlack">Jogar</button></div>
+  </section>
+
+  <!-- ELEMENTO -->
+  <section>
+    <h2>Elemento da Natureza</h2>
+    <div class="small">Escolha um elemento — acerte e ganha 5×</div>
+    <input id="bet-elemento" type="number" placeholder="Aposta (ryos)" min="1" />
+    <select id="choice-elemento">
+      <option value="">Escolha elemento</option>
+      <option value="Fogo">Fogo</option>
+      <option value="Água">Água</option>
+      <option value="Terra">Terra</option>
+      <option value="Vento">Vento</option>
+      <option value="Raio">Raio</option>
+    </select>
+    <div id="elemento-result" class="result"></div>
+    <div style="margin-top:8px;"><button id="btnElemento">Jogar</button></div>
+  </section>
+
+  <!-- SLOTS BIJUUS -->
+  <section>
+    <h2>Slots Bijuus</h2>
+    <div class="small">3 bijuus iguais → jackpot 10×</div>
+    <input id="bet-bijuus" type="number" placeholder="Aposta (ryos)" min="1" />
+    <div id="bijuus-result" class="result"></div>
+    <div style="margin-top:8px;"><button id="btnBijuus">Girar Bijuus</button></div>
+  </section>
+
+  <!-- BLACKJACK -->
+  <section>
+    <h2>Blackjack dos Bijuus</h2>
+    <div class="small">Pedir / Parar — dealer pára em 17+</div>
+    <input id="bet-blackjack" type="number" placeholder="Aposta (ryos)" min="1" />
+    <div id="blackjack-player-hand" class="small"></div>
+    <div id="blackjack-dealer-hand" class="small"></div>
+    <div id="blackjack-result" class="result"></div>
+    <div style="margin-top:8px;">
+      <button id="btnStartBJ">Nova Rodada</button>
+      <button id="btnHit">Pedir</button>
+      <button id="btnStand">Parar</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <section style="margin:0; padding:8px;">
+    <h2 style="margin:6px 0 10px 0;">Histórico Público (tempo real)</h2>
+    <table id="historico-table">
+      <thead><tr><th>Jogador</th><th>Jogo</th><th>Aposta</th><th>Resultado</th><th>Data</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</footer>
+
+<!-- ================== Firebase config & app ================== -->
+<script>
+  // >>> Substitua abaixo pela sua configuração se diferente. (Eu já usei a configuração que você me deu.)
+  const firebaseConfig = {
+    apiKey: "AIzaSyCo_UrEnOlv4reCnQcFJC-l4_YSN9mkYG4",
+    authDomain: "cassinorpg-ad9bf.firebaseapp.com",
+    databaseURL: "https://cassinorpg-ad9bf-default-rtdb.firebaseio.com",
+    projectId: "cassinorpg-ad9bf",
+    storageBucket: "cassinorpg-ad9bf.firebasestorage.app",
+    messagingSenderId: "598439034743",
+    appId: "1:598439034743:web:f36be9c18099f8c6b2eb72",
+    measurementId: "G-QD15TKCM1D"
+  };
+  // Inicializa Firebase (compat)
+  firebase.initializeApp(firebaseConfig);
+  const database = firebase.database();
+</script>
+
+<!-- ================== Lógica dos jogos e integração Firebase ================== -->
+<script>
+  // estado
+  let playerName = '';
+  let ryos = 1000;
+  const elements = ['Fogo','Água','Terra','Vento','Raio'];
+  const bijuus = ['Kurama','Shukaku','Gyuki','Matatabi','Isobu'];
+  const symbols = ['Rasengan','Sharingan','Chidori','Kurama','Byakugan'];
+
+  // blackjack state
+  let bjState = { player: [], dealer: [], bet:0, active:false };
+
+  // util
+  function setPlayer(name){
+    playerName = name || document.getElementById('playerName').value.trim();
+    if(!playerName) { alert('Digite seu nome!'); return; }
+    document.getElementById('welcomeMsg').innerText = `Bem-vindo, ${playerName}!`;
+    // tenta carregar ryos do Firebase (se houver)
+    database.ref('jogadores/' + playerName + '/ryos').get().then(snap=>{
+      if(snap.exists()) ryos = snap.val();
+      document.getElementById('ryosDisplay').innerText = `Ryos: ${ryos}`;
+    }).catch(()=>{ document.getElementById('ryosDisplay').innerText = `Ryos: ${ryos}`; });
+  }
+  document.getElementById('btnSetPlayer').addEventListener('click', ()=> setPlayer());
+
+  function updateRyosDisplay(){ document.getElementById('ryosDisplay').innerText = `Ryos: ${ryos}`; }
+  function validarAposta(val){
+    if(!playerName){ alert('Coloque seu nome antes!'); return false; }
+    if(!val || isNaN(val) || val<=0){ alert('Aposta inválida'); return false; }
+    if(val>ryos){ alert('Saldo insuficiente'); return false; }
+    // debita no começo
+    ryos -= val; updateRyosDisplay();
+    // salva saldo no firebase (opcional)
+    database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{});
+    return true;
+  }
+
+  // salvar histórico no Firebase e atualizar tabela local
+  function saveHistory(jogo, aposta, resultado){
+    const entry = { jogador: playerName || 'Desconhecido', jogo, aposta, resultado, data: new Date().toLocaleString() };
+    // push no realtime DB
+    const newKey = database.ref('historico').push().key;
+    const updates = {};
+    updates['historico/' + newKey] = entry;
+    database.ref().update(updates).catch(err=>console.warn('Erro gravando histórico:', err));
+  }
+
+  // escuta histórico em tempo real
+  function startHistoryListener(){
+    const refHist = database.ref('historico');
+    refHist.off(); // remove listeners duplicados
+    refHist.on('value', snapshot=>{
+      const tbody = document.querySelector('#historico-table tbody');
+      tbody.innerHTML = '';
+      const data = snapshot.val();
+      if(!data) return;
+      // ordenar por data pode exigir parse; aqui mostramos na ordem direta
+      Object.values(data).slice().reverse().forEach(entry=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${entry.jogador}</td><td>${entry.jogo}</td><td>${entry.aposta}</td><td>${entry.resultado}</td><td>${entry.data}</td>`;
+        tbody.appendChild(tr);
+      });
+    });
+  }
+  startHistoryListener();
+
+  // ================= SLOTS =================
+  document.getElementById('btnSlots').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-slots').value);
+    if(!validarAposta(bet)) return;
+    const reelsDiv = document.getElementById('slots-reels'); reelsDiv.innerHTML='';
+    // animação rápida (3 ticks)
+    let ticks = 0;
+    const id = setInterval(()=>{
+      reelsDiv.innerHTML='';
+      for(let i=0;i<3;i++){
+        const div = document.createElement('div'); div.className='reel';
+        div.innerText = symbols[Math.floor(Math.random()*symbols.length)];
+        reelsDiv.appendChild(div);
+      }
+      ticks++;
+      if(ticks>=10){
+        clearInterval(id);
+        // resultado final
+        const r = [];
+        for(let i=0;i<3;i++) r.push(symbols[Math.floor(Math.random()*symbols.length)]);
+        reelsDiv.innerHTML='';
+        r.forEach(s=>{
+          const div = document.createElement('div'); div.className='reel'; div.innerText=s; reelsDiv.appendChild(div);
+        });
+        // combinações
+        let ganho = 0;
+        if(r[0]===r[1] && r[1]===r[2]) ganho = bet*5;
+        else if(r[0]===r[1] || r[1]===r[2] || r[0]===r[2]) ganho = bet*2;
+        // atualiza saldo
+        if(ganho>0){ ryos += ganho; updateRyosDisplay(); database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); }
+        document.getElementById('slots-result').innerText = `Resultado: ${r.join(' ')} • Ganhou: ${ganho}`;
+        saveHistory('Slots', bet, ganho);
+      }
+    }, 120);
+  });
+
+  // ================= POKER =================
+  document.getElementById('btnPoker').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-poker').value);
+    if(!validarAposta(bet)) return;
+    // Simples: 50% win chance but house bias applied: we use 40% player win
+    const playerWins = Math.random() < 0.4;
+    const ganho = playerWins ? bet*2 : 0;
+    if(playerWins){ ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('poker-hand').innerText = playerWins ? 'Mão: Boa — Vitória!' : 'Mão: Ruim — Perdeu';
+    document.getElementById('poker-result').innerText = `Ganhou: ${ganho}`;
+    saveHistory('Poker', bet, ganho);
+  });
+
+  // ================= ROLETAS =================
+  document.getElementById('btnRoleta').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-roleta').value);
+    const chosen = parseInt(document.getElementById('roleta-number').value);
+    if(!validarAposta(bet)) return;
+    if(!chosen || chosen<1 || chosen>6){ alert('Escolha um número 1–6'); ryos += bet; updateRyosDisplay(); return; }
+    // spin
+    const spun = Math.floor(Math.random()*6)+1;
+    const win = (spun === chosen) && (Math.random() >= 0.6); // casa ganha 60%
+    const ganho = win ? bet*5 : 0;
+    if(ganho){ ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('roleta-result').innerText = `Saiu: ${spun}. Ganhou: ${ganho}`;
+    saveHistory('Roleta', bet, ganho);
+  });
+
+  // vermelho/preto
+  document.getElementById('btnRedBlack').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-redblack').value);
+    const choice = document.getElementById('choice-redblack').value;
+    if(!validarAposta(bet)) return;
+    if(!choice){ alert('Escolha uma cor'); ryos += bet; updateRyosDisplay(); return; }
+    const spunColor = Math.random() < 0.5 ? 'vermelho' : 'preto';
+    const win = (spunColor === choice) && (Math.random() >= 0.6);
+    const ganho = win ? bet*2 : 0;
+    if(ganho){ ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('redblack-result').innerText = `Saiu ${spunColor}. Ganhou: ${ganho}`;
+    saveHistory('Vermelho/Preto', bet, ganho);
+  });
+
+  // elemento
+  document.getElementById('btnElemento').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-elemento').value);
+    const choice = document.getElementById('choice-elemento').value;
+    if(!validarAposta(bet)) return;
+    if(!choice){ alert('Escolha um elemento'); ryos += bet; updateRyosDisplay(); return; }
+    const spun = elements[Math.floor(Math.random()*elements.length)];
+    const win = (spun === choice) && (Math.random() >= 0.6);
+    const ganho = win ? bet*5 : 0;
+    if(ganho){ ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('elemento-result').innerText = `Saiu ${spun}. Ganhou: ${ganho}`;
+    saveHistory('Elemento', bet, ganho);
+  });
+
+  // bijuus
+  document.getElementById('btnBijuus').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-bijuus').value);
+    if(!validarAposta(bet)) return;
+    const r = [0,1,2].map(()=>bijuus[Math.floor(Math.random()*bijuus.length)]);
+    const ganho = (r[0]===r[1] && r[1]===r[2]) ? bet*10 : 0;
+    if(ganho){ ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('bijuus-result').innerText = `${r.join(' - ')} • Ganhou: ${ganho}`;
+    saveHistory('Bijuus', bet, ganho);
+  });
+
+  // ================= BLACKJACK =================
+  document.getElementById('btnStartBJ').addEventListener('click', ()=>{
+    const bet = parseInt(document.getElementById('bet-blackjack').value);
+    if(!validarAposta(bet)) return;
+    bjState = { player: [getCard(), getCard()], dealer: [getCard()], bet, active:true };
+    updateBJDisplay(false);
+  });
+  document.getElementById('btnHit').addEventListener('click', ()=>{
+    if(!bjState.active) return alert('Inicie uma rodada');
+    bjState.player.push(getCard());
+    updateBJDisplay(false);
+    if(sumHand(bjState.player) > 21){ endBJ('Perdeu'); }
+  });
+  document.getElementById('btnStand').addEventListener('click', ()=>{
+    if(!bjState.active) return alert('Inicie uma rodada');
+    // dealer joga
+    while(sumHand(bjState.dealer) < 17) bjState.dealer.push(getCard());
+    const p = sumHand(bjState.player), d = sumHand(bjState.dealer);
+    if(d > 21 || p > d){ endBJ('Ganhou'); }
+    else if(p === d){ endBJ('Empate'); }
+    else { endBJ('Perdeu'); }
+  });
+
+  function getCard(){ return Math.floor(Math.random()*10)+1; } // 1..10 simplified
+  function sumHand(hand){ return hand.reduce((a,b)=>a+b,0); }
+  function updateBJDisplay(showDealer){
+    document.getElementById('blackjack-player-hand').innerText = `Você: ${bjState.player.join(', ')} = ${sumHand(bjState.player)}`;
+    document.getElementById('blackjack-dealer-hand').innerText = `Dealer: ${ showDealer ? bjState.dealer.join(', ') + ' = ' + sumHand(bjState.dealer) : bjState.dealer[0] + ' , ?' }`;
+  }
+  function endBJ(result){
+    bjState.active = false;
+    let ganho = 0;
+    if(result === 'Ganhou'){ ganho = bjState.bet * 2; ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    else if(result === 'Empate'){ ganho = bjState.bet; ryos += ganho; database.ref('jogadores/' + playerName + '/ryos').set(ryos).catch(()=>{}); updateRyosDisplay(); }
+    document.getElementById('blackjack-result').innerText = `${result}! Ganhou: ${ganho}`;
+    saveHistory('Blackjack', bjState.bet, ganho);
+    updateBJDisplay(true);
+  }
+
+  // ================= Historico automatic load on start (reads DB once) =================
+  // startHistoryListener() já foi chamado antes; se quiser carregar inicialmente sem listener:
+  database.ref('historico').once('value').then(snap=>{
+    const data = snap.val();
+    if(!data) return;
+    const tbody = document.querySelector('#historico-table tbody');
+    tbody.innerHTML = '';
+    Object.values(data).slice().reverse().forEach(entry=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${entry.jogador}</td><td>${entry.jogo}</td><td>${entry.aposta}</td><td>${entry.resultado}</td><td>${entry.data}</td>`;
+      tbody.appendChild(tr);
+    });
+  }).catch(()=>{});
+
+</script>
+</body>
+</html>
